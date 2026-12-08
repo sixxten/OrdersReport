@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="OrdersReport.Application/OrdersReport.Application.csproj" />
+  <Project Path="OrdersReport.Infrastructure/OrdersReport.Infrastructure.csproj" />
+  <Project Path="OrdersReport.Presentation/OrdersReport.Presentation.csproj" />
+</Solution>
