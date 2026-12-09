@@ -1,10 +1,10 @@
-﻿
-using System.Collections.Generic;
-using System.Globalization;
+﻿using System.Collections.Generic;
 using Microsoft.Extensions.DependencyInjection;
 using OrdersReport.Application;
+using OrdersReport.Application.Domain;
 using OrdersReport.Application.Exceptions;
 using OrdersReport.Infrastructure;
+using OrdersReport.Presentation;
 
 if (args.Length < 2)
 {
@@ -14,7 +14,7 @@ if (args.Length < 2)
 
 string mode = args[0].ToLowerInvariant();
 
-if (mode != "console")
+if (mode != "console" && mode != "file")
 {
     Console.WriteLine("Неверный режим работы.");
     return;
@@ -39,28 +39,51 @@ ServiceCollection services = new ServiceCollection();
 
 services.AddTransient<IOrderRepository, CsvOrderRepository>();
 services.AddTransient<ReportService>();
+services.AddTransient<ConsoleReportWriter>();
+services.AddTransient<FileReportWriter>();
 
 using ServiceProvider serviceProvider = services.BuildServiceProvider();
 
 ReportService reportService =
     serviceProvider.GetRequiredService<ReportService>();
 
-Console.WriteLine("client_id\torders_sum\tfavorite_item_name");
+ConsoleReportWriter consoleReportWriter =
+    serviceProvider.GetRequiredService<ConsoleReportWriter>();
+
+List<ClientReport> reports = new List<ClientReport>();
+List<string> errors = new List<string>();
 
 foreach (long clientId in clientIds)
 {
     try
     {
-        var report = reportService.GetClientReport(clientId);
-
-        Console.WriteLine(
-            $"{report.ClientId}\t" +
-            $"{report.OrdersSum.ToString("F2", CultureInfo.InvariantCulture)}\t" +
-            $"{report.FavoriteItemName}"
-        );
+        ClientReport report = reportService.GetClientReport(clientId);
+        reports.Add(report);
     }
     catch (ClientNotFoundException exception)
     {
-        Console.WriteLine(exception.Message);
+        errors.Add(exception.Message);
     }
+}
+
+if (mode == "console")
+{
+    consoleReportWriter.Write(reports);
+}
+else
+{
+    if (reports.Count > 0)
+    {
+        FileReportWriter fileReportWriter =
+            serviceProvider.GetRequiredService<FileReportWriter>();
+
+        string filePath = fileReportWriter.Write(reports);
+
+        Console.WriteLine($"Отчет сохранен: {filePath}");
+    }
+}
+
+foreach (string error in errors)
+{
+    consoleReportWriter.WriteError(error);
 }
